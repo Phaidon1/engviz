@@ -4,6 +4,7 @@ import { BrowserRouter, Link, NavLink, Route, Routes, useLocation } from 'react-
 import { useStoredState } from '../lib/hooks'
 import { Home } from '../pages/Home'
 import { ModulePage } from '../pages/ModulePage'
+import { ErrorBoundary } from './ErrorBoundary'
 import { CourseTagsCtx } from './prefs'
 
 // Sims are code-split so the landing page never pays for KaTeX-heavy or 3D bundles.
@@ -11,7 +12,11 @@ const SpringDemo = lazy(() => import('../demo/SpringDemo').then((m) => ({ defaul
 
 function ScrollToTop() {
   const { pathname } = useLocation()
-  useEffect(() => window.scrollTo(0, 0), [pathname])
+  useEffect(() => {
+    // Braces matter: Chrome's scrollTo now returns a Promise, and returning it
+    // from an effect makes React call it as a cleanup on the next navigation.
+    window.scrollTo(0, 0)
+  }, [pathname])
   return null
 }
 
@@ -44,6 +49,7 @@ export function App() {
           <ScrollToTop />
           <Nav />
           <main>
+            <ErrorBoundary>
             <Suspense fallback={<div className="loading" aria-busy="true" />}>
               <Routes>
                 <Route path="/" element={<Home />} />
@@ -52,6 +58,7 @@ export function App() {
                 <Route path="*" element={<ModulePage />} />
               </Routes>
             </Suspense>
+            </ErrorBoundary>
           </main>
           <footer className="footer container">
             <span>Intuition. Hand-written physics, open source.</span>

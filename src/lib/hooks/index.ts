@@ -92,7 +92,9 @@ export function useCssVars<K extends string>(names: readonly K[]): Record<K, str
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [names.join('|')])
   const [vars, setVars] = useState(read)
-  useEffect(() => setVars(read()), [dark, read])
+  useEffect(() => {
+    setVars(read())
+  }, [dark, read])
   return vars
 }
 
