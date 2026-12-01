@@ -46,7 +46,15 @@ export function EquationCard({ tex, live, caption, terms, activeTerm, values, ti
       })
     }
     fit()
-    const ro = new ResizeObserver(fit)
+    // React to width only: shrinking the text changes the card's height, and
+    // re-fitting on that would loop.
+    let lastW = root.clientWidth
+    const ro = new ResizeObserver(([e]) => {
+      const w = Math.round(e.contentRect.width)
+      if (w === lastW) return
+      lastW = w
+      requestAnimationFrame(fit)
+    })
     ro.observe(root)
     return () => ro.disconnect()
   }, [tex, live])
