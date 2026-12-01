@@ -62,7 +62,7 @@ export const MODULES: ModuleMeta[] = [
     title: 'Convolution',
     tagline: 'Flip, slide, multiply, add. See the integral happen.',
     subjects: ['Signals'],
-    courses: ['ECE 2200'],
+    courses: ['ECE 2100', 'ECE 2200'],
     phase: 2,
     live: true,
   },

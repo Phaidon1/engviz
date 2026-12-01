@@ -3,7 +3,7 @@ import { arrow, CanvasBox, localPoint, setFont, useCanvas } from '../../kit/Canv
 import { Segmented } from '../../kit/controls'
 import { EquationCard } from '../../kit/EquationCard'
 import { Readout } from '../../kit/Readout'
-import { useSim } from '../../kit/sim'
+import { useOnRestart, useSim } from '../../kit/sim'
 import { SimLayout } from '../../kit/SimLayout'
 import type { TourStep } from '../../kit/Tour'
 import { useSimLoop } from '../../lib/hooks'
@@ -189,7 +189,9 @@ export function Phasors({ meta, tabs }: SubSimProps) {
         ctx.fillStyle = col('var(--fg-3)')
         ctx.fillText('Impedance triangle', W * 0.55, by + 60)
       }),
+    { running: sim.playing },
   )
+  useOnRestart(sim, () => (th.current = 0))
 
   const onDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
     if (circuit === 'L' || circuit === 'C') return
@@ -251,6 +253,7 @@ export function Phasors({ meta, tabs }: SubSimProps) {
       tabs={tabs}
       sim={sim}
       hide={hide}
+      timed={{ live: 'Live: change f, R, L or C and the phase responds instantly.', setup: 'Set up: choose the circuit, then press Play.' }}
       onReset={() => setCircuit('RLC')}
       equation={
         <EquationCard

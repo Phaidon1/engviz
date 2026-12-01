@@ -8,6 +8,7 @@ import { PredictCard } from './PredictCard'
 import { SimProvider, type Mode, type SimApi } from './sim'
 import { ParamSlider } from './Slider'
 import { Tour, type TourStep } from './Tour'
+import { Transport } from './Transport'
 
 const MAX_VISIBLE_CONTROLS = 4
 
@@ -30,6 +31,8 @@ interface Props {
   onReset?: () => void
   /** Param ids to hide right now (e.g. no C slider for a pure inductor). */
   hide?: string[]
+  /** Time-based sim: show play / restart / live-vs-setup under the stage. */
+  timed?: boolean | { live?: string; setup?: string }
 }
 
 /**
@@ -51,6 +54,7 @@ export function SimLayout({
   tabs,
   onReset,
   hide = [],
+  timed = false,
 }: Props) {
   const [showCourses] = useCourseTags()
   const shown = sim.specs.filter((s) => !hide.includes(s.id))
@@ -62,6 +66,14 @@ export function SimLayout({
   const reset = () => {
     sim.reset()
     onReset?.()
+    if (timed) sim.restart()
+  }
+  const predictProps = {
+    ...predict,
+    onReveal: async () => {
+      sim.setPlaying(true)
+      await predict.onReveal?.()
+    },
   }
 
   return (
@@ -88,7 +100,10 @@ export function SimLayout({
         <div className="sim-grid">
           <div className="sim-main">
             {equation}
-            <div className="stage">{stage}</div>
+            <div className="stage">
+              {stage}
+              {timed && <Transport hint={typeof timed === 'object' ? timed : undefined} />}
+            </div>
             {readouts && <div className="readouts">{readouts}</div>}
           </div>
 
@@ -113,7 +128,7 @@ export function SimLayout({
                 transition={{ type: 'spring', stiffness: 420, damping: 34 }}
               >
                 {sim.mode === 'tour' && <Tour steps={tour} onStart={onTourStart} />}
-                {sim.mode === 'predict' && <PredictCard {...predict} />}
+                {sim.mode === 'predict' && <PredictCard {...predictProps} />}
                 {sim.mode === 'explore' && (
                   <div className="explore">
                     <span className="eyebrow">Explore</span>

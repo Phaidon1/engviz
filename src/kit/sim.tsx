@@ -3,6 +3,7 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   useRef,
   useState,
@@ -43,6 +44,13 @@ export interface TermSpec {
 
 export type Mode = 'tour' | 'predict' | 'explore'
 
+/**
+ * How control changes reach a time-based sim:
+ *  - live:  the running sim picks up the new value immediately (see the effect mid-motion)
+ *  - setup: you are setting initial conditions; every edit rewinds to t = 0 and pauses
+ */
+export type EditMode = 'live' | 'setup'
+
 export interface SimApi<K extends string = string> {
   specs: ParamSpec[]
   values: Record<K, number>
@@ -58,8 +66,20 @@ export interface SimApi<K extends string = string> {
   setFocus: (id: string | null) => void
   mode: Mode
   setMode: (m: Mode) => void
-  /** Free-form readouts a sim can expose to the equation card / tour. */
   reducedMotion: boolean
+  /** Whether time is running (time-based sims only). */
+  playing: boolean
+  setPlaying: (p: boolean) => void
+  edit: EditMode
+  setEdit: (e: EditMode) => void
+  /** Increments on every restart; sims rewind their state to t = 0 when it changes. */
+  restartKey: number
+  /** Rewind to the initial conditions and pause, so the starting state can be seen. */
+  restart: () => void
+  /** A user edit from a control: in setup mode it also rewinds to t = 0. */
+  userSet: (id: K, v: number) => void
+  /** Call from drag handlers that change the initial state, so setup mode rewinds. */
+  userEdited: () => void
 }
 
 const SimCtx = createContext<SimApi | null>(null)
@@ -78,7 +98,7 @@ export function useOptionalSim(): SimApi | null {
 export function useSim<K extends string>(
   specs: (ParamSpec & { id: K })[],
   terms: Record<string, TermSpec> = {},
-  initialMode: Mode = 'tour',
+  opts: { mode?: Mode; playing?: boolean } = {},
 ): SimApi<K> {
   const defaults = useMemo(() => {
     const d = {} as Record<K, number>
@@ -92,9 +112,14 @@ export function useSim<K extends string>(
   valuesRef.current = values
   const [activeTerm, setActiveTerm] = useState<string | null>(null)
   const [focus, setFocus] = useState<string | null>(null)
-  const [mode, setMode] = useState<Mode>(initialMode)
+  const [mode, setMode] = useState<Mode>(opts.mode ?? 'tour')
   const reducedMotion = usePrefersReducedMotion()
   const running = useRef(new Map<K, { stop: () => void }>())
+  const [playing, setPlaying] = useState(opts.playing ?? true)
+  const [edit, setEdit] = useState<EditMode>('live')
+  const [restartKey, setRestartKey] = useState(0)
+  const editRef = useRef(edit)
+  editRef.current = edit
 
   const set = useCallback((id: K, v: number) => {
     running.current.get(id)?.stop()
@@ -143,6 +168,23 @@ export function useSim<K extends string>(
     setValues(defaults)
   }, [defaults])
 
+  const restart = useCallback(() => {
+    setPlaying(false)
+    setRestartKey((k) => k + 1)
+  }, [])
+
+  const userEdited = useCallback(() => {
+    if (editRef.current === 'setup') restart()
+  }, [restart])
+
+  const userSet = useCallback(
+    (id: K, v: number) => {
+      set(id, v)
+      userEdited()
+    },
+    [set, userEdited],
+  )
+
   const termMap = useMemo(() => {
     const t: Record<string, TermSpec> = { ...terms }
     for (const s of specs) {
@@ -167,7 +209,24 @@ export function useSim<K extends string>(
     mode,
     setMode,
     reducedMotion,
+    playing,
+    setPlaying,
+    edit,
+    setEdit,
+    restartKey,
+    restart,
+    userSet,
+    userEdited,
   }
+}
+
+/** Run `fn` whenever the sim is restarted (and once on mount), to rewind state to t = 0. */
+export function useOnRestart(sim: { restartKey: number }, fn: () => void) {
+  const ref = useRef(fn)
+  ref.current = fn
+  useEffect(() => {
+    ref.current()
+  }, [sim.restartKey])
 }
 
 export function SimProvider({ value, children }: { value: SimApi<string>; children: ReactNode }) {

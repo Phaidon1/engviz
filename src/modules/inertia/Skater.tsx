@@ -2,7 +2,7 @@ import { useRef, useState } from 'react'
 import { EquationCard } from '../../kit/EquationCard'
 import { Plot } from '../../kit/Plot'
 import { Readout } from '../../kit/Readout'
-import { useSim } from '../../kit/sim'
+import { useOnRestart, useSim } from '../../kit/sim'
 import { SimLayout } from '../../kit/SimLayout'
 import type { TourStep } from '../../kit/Tour'
 import { useSimLoop } from '../../lib/hooks'
@@ -41,7 +41,9 @@ export function Skater({ meta, tabs }: SubSimProps) {
       angle.current += live.current * dt
     },
     () => setFrame((f) => (f + 1) % 1e6),
+    { running: sim.playing },
   )
+  useOnRestart(sim, () => (angle.current = 0))
 
   // ω and KE across the full range of reach, for the side plot
   const rs = Array.from({ length: 60 }, (_, i) => 0.15 + (0.7 * i) / 59)
@@ -81,6 +83,7 @@ export function Skater({ meta, tabs }: SubSimProps) {
       meta={{ ...meta, tagline: 'Pull the arms in, spin faster. Angular momentum stays put while inertia changes.' }}
       tabs={tabs}
       sim={sim}
+      timed={{ live: 'Live: drag a hand in or out while she spins.', setup: 'Set up: choose L and arm reach, then press Play.' }}
       equation={
         <EquationCard
           tex={String.raw`\term{L}{L} = \term{I}{I}\,\term{w}{\omega} = \text{const},\qquad \term{I}{I} = I_{\text{body}} + 2\,m_{\text{arm}}\,\term{r}{r^{2}}`}

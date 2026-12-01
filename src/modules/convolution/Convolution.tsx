@@ -2,7 +2,7 @@ import { useMemo, useRef, useState } from 'react'
 import { Segmented, Toggle } from '../../kit/controls'
 import { EquationCard } from '../../kit/EquationCard'
 import { Readout } from '../../kit/Readout'
-import { useSim } from '../../kit/sim'
+import { useOnRestart, useSim } from '../../kit/sim'
 import { SimLayout } from '../../kit/SimLayout'
 import type { TourStep } from '../../kit/Tour'
 import { useSimLoop } from '../../lib/hooks'
@@ -36,11 +36,10 @@ export function Convolution({ meta, tabs }: SubSimProps) {
     g: { color: C.g },
     prod: { color: C.prod },
     y: { color: C.y },
-  })
+  }, { playing: false })
   const t = sim.values.t
   const [fId, setF] = useState<ShapeId>('rect')
   const [gId, setG] = useState<ShapeId>('exp')
-  const [play, setPlay] = useState(false)
   const [showFlip, setShowFlip] = useState(true)
   const svgRef = useRef<SVGSVGElement>(null)
   const drag = useRef(false)
@@ -60,15 +59,16 @@ export function Convolution({ meta, tabs }: SubSimProps) {
   }, [f, g])
   const yNow = convolveAt(f, g, t, -1, 6, 1400)
 
+  // Play = auto-slide g across f. Restart = back to the start, paused.
   useSimLoop(
     (dt) => {
-      if (!play) return
-      const next = t + dt * 0.8
+      const next = sim.values.t + dt * 0.8
       sim.set('t', next > 4.5 ? -1.5 : next)
     },
     () => {},
-    { dt: 1 / 60 },
+    { dt: 1 / 60, running: sim.playing },
   )
+  useOnRestart(sim, () => sim.set('t', -1.5))
 
   const sigMax = Math.max(1.05, fId === 'pulse' || gId === 'pulse' ? 10.5 : 1.05)
   const Y = (v: number) => TOP_H - 20 - (v / sigMax) * (TOP_H - 50)
@@ -109,6 +109,7 @@ export function Convolution({ meta, tabs }: SubSimProps) {
 
   const tour: TourStep[] = [
     {
+      play: false,
       text: 'Two signals: an input $f$ (a box) and a system’s impulse response $g$ (a decay, like an RC circuit).',
       term: 'f',
       set: { t: -1 },
@@ -116,12 +117,12 @@ export function Convolution({ meta, tabs }: SubSimProps) {
         setF('rect')
         setG('exp')
         setShowFlip(true)
-        setPlay(false)
+        sim.setPlaying(false)
       },
     },
-    { text: 'Flip $g$ left to right, $g(-\\tau)$, then slide it to position $t$. Here it hasn’t reached $f$ yet, so $y(t)=0$.', term: 'g', focus: 't', set: { t: -0.4 } },
-    { text: 'Where they overlap, multiply them. The green area is the integral, and that single number is $y(t)$.', term: 'prod', focus: 't', set: { t: 0.6 } },
-    { text: 'Keep sliding and the output traces the box going through the RC circuit: charge up, then decay.', term: 'y', focus: 't', set: { t: 3.5 } },
+    { play: false, text: 'Flip $g$ left to right, $g(-\\tau)$, then slide it to position $t$. Here it hasn’t reached $f$ yet, so $y(t)=0$.', term: 'g', focus: 't', set: { t: -0.4 } },
+    { play: false, text: 'Where they overlap, multiply them. The green area is the integral, and that single number is $y(t)$.', term: 'prod', focus: 't', set: { t: 0.6 } },
+    { play: false, text: 'Keep sliding and the output traces the box going through the RC circuit: charge up, then decay.', term: 'y', focus: 't', set: { t: 3.5 } },
   ]
 
   return (
@@ -132,7 +133,7 @@ export function Convolution({ meta, tabs }: SubSimProps) {
       onReset={() => {
         setF('rect')
         setG('exp')
-        setPlay(false)
+        sim.setPlaying(false)
       }}
       equation={
         <EquationCard
@@ -155,7 +156,7 @@ export function Convolution({ meta, tabs }: SubSimProps) {
             onPointerDown={(e) => {
               ;(e.currentTarget as Element).setPointerCapture(e.pointerId)
               drag.current = true
-              setPlay(false)
+              sim.setPlaying(false)
               sim.setActiveTerm('t')
             }}
             onPointerMove={(e) => drag.current && onDrag(e)}
@@ -202,7 +203,6 @@ export function Convolution({ meta, tabs }: SubSimProps) {
         <>
           <Segmented<ShapeId> showLabel label="Input f(τ)" value={fId} onChange={setF} options={SHAPE_OPTS} />
           <Segmented<ShapeId> showLabel label="Impulse response g(τ)" value={gId} onChange={setG} options={SHAPE_OPTS} />
-          <Toggle label="Auto-slide" checked={play} onChange={setPlay} color={C.t} />
         </>
       }
       extraAdvanced={<Toggle label="Show g before flipping" checked={showFlip} onChange={setShowFlip} color={C.g} />}
@@ -223,7 +223,7 @@ export function Convolution({ meta, tabs }: SubSimProps) {
           </>
         ),
         onReveal: async () => {
-          setPlay(false)
+          sim.setPlaying(false)
           setF('rect')
           setG('rect')
           sim.set('t', -1)

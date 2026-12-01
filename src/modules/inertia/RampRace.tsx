@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import { EquationCard } from '../../kit/EquationCard'
 import { Readout } from '../../kit/Readout'
-import { useSim } from '../../kit/sim'
+import { useOnRestart, useSim } from '../../kit/sim'
 import { SimLayout } from '../../kit/SimLayout'
 import type { TourStep } from '../../kit/Tour'
 import { useMediaQuery, useSimLoop } from '../../lib/hooks'
@@ -36,29 +36,52 @@ export function RampRace({ meta, tabs }: SubSimProps) {
   const narrow = useMediaQuery('(max-width: 600px)')
   const { W, RAMP_PX, BAR_X, BAR_W } = narrow ? NARROW : WIDE
   const th = (theta * Math.PI) / 180
-  const t = useRef(0)
-  const [running, setRunning] = useState(false)
+  // Integrated step by step (not a closed form) so a live change of incline acts mid-race.
+  const fresh = () => ({
+    t: 0,
+    pos: { hoop: 0, disk: 0, sphere: 0 } as Record<Shape, number>,
+    vel: { hoop: 0, disk: 0, sphere: 0 } as Record<Shape, number>,
+    done: { hoop: NaN, disk: NaN, sphere: NaN } as Record<Shape, number>,
+  })
+  const st = useRef(fresh())
   const [, setFrame] = useState(0)
+  const thRef = useRef(th)
+  thRef.current = th
+  /** Time to the bottom at the current incline, from rest (used for the readouts). */
   const finish = (s: Shape) => Math.sqrt((2 * RAMP_LEN) / rollingAccel(SHAPE_K[s], th))
-  const done = running && SHAPES.every((s) => t.current >= finish(s.id))
+  const done = SHAPES.every((s) => !Number.isNaN(st.current.done[s.id]))
+  const started = st.current.t > 0
 
   useSimLoop(
     (dt) => {
-      if (running) t.current += dt
+      const S = st.current
+      if (SHAPES.every((s) => !Number.isNaN(S.done[s.id]))) return
+      S.t += dt
+      for (const { id } of SHAPES) {
+        if (!Number.isNaN(S.done[id])) continue
+        S.vel[id] += rollingAccel(SHAPE_K[id], thRef.current) * dt
+        S.pos[id] += S.vel[id] * dt
+        if (S.pos[id] >= RAMP_LEN) {
+          S.pos[id] = RAMP_LEN
+          S.done[id] = S.t
+        }
+      }
     },
     () => setFrame((f) => (f + 1) % 1e6),
+    { running: sim.playing },
   )
 
-  const race = () => {
-    t.current = 0
-    setRunning(true)
-  }
   const back = () => {
-    t.current = 0
-    setRunning(false)
+    st.current = fresh()
   }
+  const race = () => {
+    back()
+    sim.setPlaying(true)
+  }
+  useOnRestart(sim, back)
 
   const winner = [...SHAPES].sort((a, b) => finish(a.id) - finish(b.id))[0]
+  const raceTime = (id: Shape) => st.current.done[id]
 
   const tour: TourStep[] = [
     { text: 'Hoop, disk and sphere are released together. Same mass, same radius. Watch who wins.', onEnter: () => setTimeout(race, 500) },
@@ -82,6 +105,7 @@ export function RampRace({ meta, tabs }: SubSimProps) {
       tabs={tabs}
       sim={sim}
       onReset={back}
+      timed={{ live: 'Live: change the incline mid-race and watch them respond.', setup: 'Set up: choose the incline, then press Play.' }}
       equation={
         <EquationCard
           tex={String.raw`a = \frac{g\sin\term{theta}{\theta}}{1 + \term{k}{k}},\qquad \term{k}{k} = \frac{I}{\term{m}{m}r^{2}}`}
@@ -94,10 +118,10 @@ export function RampRace({ meta, tabs }: SubSimProps) {
             {SHAPES.map((s, i) => {
               const k = SHAPE_K[s.id]
               const a = rollingAccel(k, th)
-              const T = finish(s.id)
-              const tt = Math.min(t.current, T)
-              const dist = 0.5 * a * tt * tt
-              const vel = a * tt
+              void a
+              const T = raceTime(s.id)
+              const dist = st.current.pos[s.id]
+              const vel = st.current.vel[s.id]
               const frac = dist / RAMP_LEN
               // ramp geometry (scaled so the longest ramp fits the lane)
               const pxPerM = Math.min(RAMP_PX / Math.cos(th), (LANE_H - 34) / Math.sin(th)) / RAMP_LEN
@@ -110,7 +134,7 @@ export function RampRace({ meta, tabs }: SubSimProps) {
               const centre = { x: px + rad * Math.sin(th), y: py - rad * Math.cos(th) }
               const spin = (dist * pxPerM) / rad // rolling without slipping: angle = arc length / radius
               const split = keSplit(k)
-              const finished = running && t.current >= T
+              const finished = !Number.isNaN(T)
               return (
                 <g key={s.id}>
                   <path
@@ -141,7 +165,7 @@ export function RampRace({ meta, tabs }: SubSimProps) {
                   {(() => {
                     const ke = 0.5 * m * vel * vel * (1 + k) // = m g h lost
                     const keMax = m * 9.81 * RAMP_LEN * Math.sin(th)
-                    const wTot = (BAR_W * ke) / keMax
+                    const wTot = Math.min(BAR_W, (BAR_W * ke) / keMax)
                     return (
                       <>
                         <rect x={BAR_X} y={i * LANE_H + 50} width={wTot * split.trans} height={18} rx={4} fill={C.trans} />
@@ -160,7 +184,7 @@ export function RampRace({ meta, tabs }: SubSimProps) {
           </svg>
           <div className="stage-actions">
             <button className="btn btn-primary" onClick={race}>
-              {running && !done ? 'Racing…' : 'Race'}
+              {started && !done && sim.playing ? 'Racing…' : 'Race'}
             </button>
             <button className="btn btn-quiet" onClick={back}>
               Back to top

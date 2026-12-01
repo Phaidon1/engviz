@@ -4,7 +4,7 @@ import { Segmented, Toggle } from '../../kit/controls'
 import { EquationCard } from '../../kit/EquationCard'
 import { Readout } from '../../kit/Readout'
 import { Tex } from '../../kit/Tex'
-import { useSim } from '../../kit/sim'
+import { useOnRestart, useSim } from '../../kit/sim'
 import { SimLayout } from '../../kit/SimLayout'
 import type { TourStep } from '../../kit/Tour'
 import { useSimLoop } from '../../lib/hooks'
@@ -45,29 +45,49 @@ export function Epicycles({ meta, tabs }: SubSimProps) {
     ],
     { z: { color: C.z }, c: { color: C.c } },
   )
-  const K = Math.min(SAMPLES, Math.max(1, Math.round(sim.values.K)))
   const [shape, setShape] = useState<Shape>('heart')
   const [path, setPath] = useState(() => presetPath('heart'))
+  const [userPath, setUserPath] = useState<ReturnType<typeof presetPath> | null>(null)
+  const [awaiting, setAwaiting] = useState(false)
   const [showCircles, setShowCircles] = useState(true)
   const drawing = useRef<{ xs: number[]; ys: number[] } | null>(null)
   const t = useRef(0)
   const trail = useRef<{ x: number; y: number }[]>([])
   const cv = useCanvas((w) => Math.max(320, Math.min(520, w * 0.62)))
 
+  const allCoeffs = useMemo(() => byFrequency(pathDft(path.xs, path.ys)), [path])
+  // Symmetric shapes have many exactly-zero coefficients (a 5-point star only has
+  // k = 1, −4, 6, −9, …). Count only circles that exist, so every step of K adds one you can see.
+  const coeffs = useMemo(() => {
+    const mx = Math.max(...allCoeffs.map((c) => c.amp))
+    return allCoeffs.filter((c) => c.k === 0 || c.amp > 1e-9 * mx) // exact zeros are ~1e-16
+  }, [allCoeffs])
+  const Kmax = coeffs.length
+  const K = Math.min(Kmax, Math.max(1, Math.round(sim.values.K)))
+  const used = coeffs.slice(0, K)
+  const captured = used.reduce((s, c) => s + c.amp * c.amp, 0) / allCoeffs.reduce((s, c) => s + c.amp * c.amp, 1e-12)
+
   // A new set of circles traces a new curve: restart the pen trail.
   useEffect(() => {
     trail.current = []
   }, [K, path])
 
-  const coeffs = useMemo(() => byFrequency(pathDft(path.xs, path.ys)), [path])
-  const used = coeffs.slice(0, K)
-  const captured = used.reduce((s, c) => s + c.amp * c.amp, 0) / coeffs.reduce((s, c) => s + c.amp * c.amp, 1e-12)
-
   const choose = (s: Exclude<Shape, 'drawn'>) => {
     setShape(s)
+    setAwaiting(false)
     setPath(presetPath(s))
     trail.current = []
     t.current = 0
+  }
+  const chooseShape = (v: Shape) => {
+    if (v !== 'drawn') return choose(v)
+    setShape('drawn')
+    trail.current = []
+    t.current = 0
+    if (userPath) {
+      setPath(userPath)
+      setAwaiting(false)
+    } else setAwaiting(true)
   }
 
   useSimLoop(
@@ -96,7 +116,20 @@ export function Epicycles({ meta, tabs }: SubSimProps) {
         }
         ctx.stroke()
 
+        if (awaiting && !drawing.current) {
+          ctx.clearRect(0, 0, w, h)
+          setFont(ctx, 18, 500)
+          ctx.textAlign = 'center'
+          ctx.fillStyle = col('var(--fg-2)')
+          ctx.fillText('Draw a closed shape here', w / 2, h / 2 - 6)
+          setFont(ctx, 13)
+          ctx.fillStyle = col('var(--fg-3)')
+          ctx.fillText('Press and drag in one stroke; it closes itself.', w / 2, h / 2 + 18)
+          ctx.textAlign = 'left'
+          return
+        }
         if (drawing.current) {
+          ctx.clearRect(0, 0, w, h)
           const d = drawing.current
           ctx.strokeStyle = col(C.z)
           ctx.lineWidth = 2.5
@@ -165,7 +198,12 @@ export function Epicycles({ meta, tabs }: SubSimProps) {
         ctx.fillStyle = col('var(--fg-3)')
         ctx.fillText('Drag on the canvas to draw your own closed shape', 14, h - 14)
       }),
+    { running: sim.playing },
   )
+  useOnRestart(sim, () => {
+    t.current = 0
+    trail.current = []
+  })
 
   const begin = (e: React.PointerEvent<HTMLCanvasElement>) => {
     e.currentTarget.setPointerCapture(e.pointerId)
@@ -187,7 +225,10 @@ export function Epicycles({ meta, tabs }: SubSimProps) {
     drawing.current = null
     sim.setActiveTerm(null)
     if (!d || d.xs.length < 8) return
-    setPath(resampleClosed(d.xs, d.ys, SAMPLES))
+    const drawn = resampleClosed(d.xs, d.ys, SAMPLES)
+    setPath(drawn)
+    setUserPath(drawn)
+    setAwaiting(false)
     setShape('drawn')
     trail.current = []
     t.current = 0
@@ -215,19 +256,20 @@ export function Epicycles({ meta, tabs }: SubSimProps) {
       meta={{ ...meta, tagline: 'Any closed drawing is a sum of spinning circles. Each circle is one Fourier coefficient.' }}
       tabs={tabs}
       sim={sim}
+      timed={{ live: 'Live: change the number of circles while it draws.', setup: 'Set up: pick a shape and K, then press Play.' }}
       onTourStart={() => choose('heart')}
       onReset={() => choose('heart')}
       equation={
         <EquationCard
           tex={String.raw`\term{z}{z(t)} \;\approx\; \sum_{k \,\in\, S_{\term{K}{K}}} \term{c}{c_k}\,e^{\,i k t}`}
-          live={String.raw`S_{\term{K}{K}} = \{0, +1, -1, +2, -2, \dots\}\ \text{first } \term{K}{${K}}`}
+          live={String.raw`S_{\term{K}{K}} = \text{first } \term{K}{${K}} \text{ non-zero terms of } \{0, +1, -1, +2, -2, \dots\}`}
           caption={<Tex>{String.raw`\term{c}{c_k} = \frac{1}{N}\sum_{n=0}^{N-1} z_n\, e^{-2\pi i k n / N}`}</Tex>}
         />
       }
       stage={<CanvasBox c={cv} label="Epicycles drawing a closed path" className="draggable-canvas" onPointerDown={begin} onPointerMove={move} onPointerUp={end} onPointerCancel={end} />}
       readouts={
         <>
-          <Readout label="Circles" symbol="K" value={String(K)} color={C.K} />
+          <Readout label="Circles in use" symbol="K" value={`${K} of ${Kmax}`} color={C.K} />
           <Readout label="Energy captured" value={`${fmt(100 * captured, 1)} %`} color={C.z} />
           <Readout label="Largest circle" symbol="|c_1|" value={fmt(coeffs.find((c) => c.k === 1)?.amp ?? 0, 3)} color={C.c} />
         </>
@@ -237,7 +279,7 @@ export function Epicycles({ meta, tabs }: SubSimProps) {
           <Segmented<Shape>
             label="Shape"
             value={shape}
-            onChange={(v) => v !== 'drawn' && choose(v)}
+            onChange={chooseShape}
             options={[
               { id: 'heart', label: 'Heart' },
               { id: 'star', label: 'Star' },

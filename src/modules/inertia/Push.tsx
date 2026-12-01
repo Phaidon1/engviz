@@ -3,7 +3,7 @@ import { Toggle } from '../../kit/controls'
 import { EquationCard } from '../../kit/EquationCard'
 import { Plot } from '../../kit/Plot'
 import { Readout } from '../../kit/Readout'
-import { useSim } from '../../kit/sim'
+import { useOnRestart, useSim } from '../../kit/sim'
 import { SimLayout } from '../../kit/SimLayout'
 import type { TourStep } from '../../kit/Tour'
 import { useSimLoop } from '../../lib/hooks'
@@ -70,15 +70,27 @@ export function Push({ meta, tabs }: SubSimProps) {
     },
     () => {
       const H_ = hist.current
-      H_.t.push(t.current)
-      H_.v.push(v.current)
-      while (H_.t.length && H_.t[0] < t.current - WINDOW) (H_.t.shift(), H_.v.shift())
+      if (!H_.t.length || H_.t[H_.t.length - 1] !== t.current) {
+        H_.t.push(t.current)
+        H_.v.push(v.current)
+        while (H_.t.length && H_.t[0] < t.current - WINDOW) (H_.t.shift(), H_.v.shift())
+      }
       setFrame((f) => (f + 1) % 1e6)
     },
+    { running: sim.playing },
   )
 
   const push = () => {
     pushLeft.current = PUSH_TIME
+    sim.setPlaying(true)
+  }
+  /** Hold-to-push: force stays on while the button is held, so you can feel F = ma live. */
+  const holdStart = () => {
+    pushLeft.current = Infinity
+    sim.setPlaying(true)
+  }
+  const holdEnd = () => {
+    if (pushLeft.current === Infinity) pushLeft.current = 0
   }
   const restart = () => {
     x.current = 2
@@ -87,6 +99,7 @@ export function Push({ meta, tabs }: SubSimProps) {
     t.current = 0
     hist.current = { t: [], v: [] }
   }
+  useOnRestart(sim, () => restart())
 
   const pushing = pushLeft.current > 0
   const Fnet = netForce(pushing, v.current)
@@ -142,6 +155,7 @@ export function Push({ meta, tabs }: SubSimProps) {
       meta={{ ...meta, tagline: 'Same push, different masses. Inertia is how hard something is to speed up.' }}
       tabs={tabs}
       sim={sim}
+      timed={{ live: 'Live: change F or m mid-push; hold the button to keep pushing.', setup: 'Set up: choose F and m, then press Push.' }}
       onReset={() => {
         setFriction(false)
         restart()
@@ -226,10 +240,18 @@ export function Push({ meta, tabs }: SubSimProps) {
           />
           <div className="stage-actions">
             <button className="btn btn-primary" onClick={push} disabled={pushing}>
-              {pushing ? 'Pushing…' : `Push for ${PUSH_TIME} s`}
+              {pushLeft.current > 0 && pushLeft.current !== Infinity ? 'Pushing…' : `Push for ${PUSH_TIME} s`}
             </button>
-            <button className="btn btn-quiet" onClick={restart}>
-              Back to start
+            <button
+              className={`btn ${pushLeft.current === Infinity ? 'btn-primary' : 'btn-quiet'}`}
+              onPointerDown={holdStart}
+              onPointerUp={holdEnd}
+              onPointerLeave={holdEnd}
+              onPointerCancel={holdEnd}
+              onKeyDown={(e) => (e.key === ' ' || e.key === 'Enter') && holdStart()}
+              onKeyUp={holdEnd}
+            >
+              Hold to push
             </button>
           </div>
         </div>

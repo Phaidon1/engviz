@@ -132,7 +132,7 @@ export function ParamSlider({ spec }: { spec: ParamSpec }) {
       format={spec.format}
       color={color}
       highlighted={sim.focus === spec.id}
-      onChange={(v) => sim.set(spec.id, v)}
+      onChange={(v) => sim.userSet(spec.id, v)}
       onActive={(on) => sim.setActiveTerm(on ? term : null)}
     />
   )

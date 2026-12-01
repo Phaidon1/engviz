@@ -1,9 +1,9 @@
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Toggle } from '../kit/controls'
 import { Readout } from '../kit/Readout'
 import { EquationCard } from '../kit/EquationCard'
 import { Plot, type Series } from '../kit/Plot'
-import { useSim } from '../kit/sim'
+import { useOnRestart, useSim } from '../kit/sim'
 import { SimLayout } from '../kit/SimLayout'
 import { Tex } from '../kit/Tex'
 import type { TourStep } from '../kit/Tour'
@@ -29,11 +29,12 @@ const WINDOW = 10 // seconds of history in the plot
 const X_MAX = 1.4
 
 export function SpringDemo() {
-  const sim = useSim<'m' | 'c' | 'k' | 'speed'>(
+  const sim = useSim<'m' | 'c' | 'k' | 'x0' | 'speed'>(
     [
       { id: 'm', label: 'Mass', symbol: 'm', min: 0.5, max: 5, step: 0.05, default: 1, unit: 'kg', color: C.m },
       { id: 'k', label: 'Stiffness', symbol: 'k', min: 2, max: 60, step: 0.5, default: 10, unit: 'N/m', color: C.k },
       { id: 'c', label: 'Damping', symbol: 'c', min: 0, max: 30, step: 0.1, default: 0.4, unit: 'N·s/m', color: C.c },
+      { id: 'x0', label: 'Start position', symbol: 'x_0', min: -1.4, max: 1.4, step: 0.05, default: 1, unit: 'm', color: C.x, term: 'x' },
       {
         id: 'speed',
         label: 'Playback speed',
@@ -74,6 +75,17 @@ export function SpringDemo() {
     hist.current = { t: [], x: [] }
   }, [])
 
+  // Restart = back to x0 at rest, paused, with a clean plot.
+  useOnRestart(sim, () => {
+    setGhost(null)
+    release(sim.values.x0)
+  })
+  // In live mode, moving the start-position slider re-releases the block from there.
+  useEffect(() => {
+    if (sim.edit === 'live' && !dragging.current) release(sim.values.x0)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sim.values.x0])
+
   useSimLoop(
     (dt) => {
       const h = dt * speed
@@ -82,6 +94,10 @@ export function SpringDemo() {
     },
     () => {
       const H = hist.current
+      if (H.t.length && H.t[H.t.length - 1] === t.current) {
+        setFrame((f) => (f + 1) % 1e6)
+        return
+      }
       H.t.push(t.current)
       H.x.push(x.current[0])
       while (H.t.length && H.t[0] < t.current - WINDOW) {
@@ -90,6 +106,7 @@ export function SpringDemo() {
       }
       setFrame((f) => (f + 1) % 1e6)
     },
+    { running: sim.playing },
   )
 
   // Dragging the block sets the initial displacement.
@@ -149,25 +166,37 @@ export function SpringDemo() {
     {
       text: 'Pull the block and let go: the spring pulls it back, it overshoots, and it rings.',
       term: 'x',
-      onEnter: () => release(1),
+      onEnter: () => {
+        sim.set('x0', 1)
+        release(1)
+      },
     },
     {
       text: 'A stiffer spring $k$ pulls harder at the same stretch, so it oscillates faster: $\\omega_n = \\sqrt{k/m}$.',
       focus: 'k',
       set: { k: 40 },
-      onEnter: () => release(1),
+      onEnter: () => {
+        sim.set('x0', 1)
+        release(1)
+      },
     },
     {
       text: 'More mass $m$ is harder to accelerate, which slows it back down.',
       focus: 'm',
       set: { m: 4 },
-      onEnter: () => release(1),
+      onEnter: () => {
+        sim.set('x0', 1)
+        release(1)
+      },
     },
     {
       text: 'Damping $c$ bleeds energy each cycle. At $\\zeta = 1$ it returns without overshooting at all.',
       focus: 'c',
       set: { c: 2 * Math.sqrt(4 * 40) }, // ζ = 1 exactly
-      onEnter: () => release(1),
+      onEnter: () => {
+        sim.set('x0', 1)
+        release(1)
+      },
     },
   ]
 
@@ -203,6 +232,7 @@ export function SpringDemo() {
         tagline: 'A spring, a mass and a damper, built from the shared kit every module uses.',
       }}
       sim={sim}
+      timed={{ live: 'Live: change m, k or c mid-swing and watch it respond.', setup: 'Set up: drag the block or set x₀, then press Play.' }}
       onTourStart={() => {
         sim.reset()
         release(1)
@@ -294,7 +324,11 @@ export function SpringDemo() {
                 dragging.current = false
                 sim.setActiveTerm(null)
                 setGhost(null)
-                release(x.current[0])
+                const at = Math.round(x.current[0] * 20) / 20
+                sim.set('x0', at) // the drop point becomes the new start position
+                release(at)
+                if (sim.edit === 'setup') sim.restart()
+                else sim.setPlaying(true)
               }}
             >
               <rect x={left} y={FLOOR - side} width={side} height={side} rx={12} fill={C.m} />

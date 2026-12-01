@@ -14,6 +14,8 @@ export interface TourStep {
   set?: Record<string, number>
   /** Sim-specific side effect on entering this step (e.g. release the mass). */
   onEnter?: () => void
+  /** Whether time runs during this step (default true). */
+  play?: boolean
 }
 
 /** Splits "text $x^2$ more" into text and inline-TeX pieces. */
@@ -53,6 +55,7 @@ export function Tour({ steps, onStart }: { steps: TourStep[]; onStart?: () => vo
     const termOf = (pid?: string) => (pid ? (sim.specs.find((s) => s.id === pid)?.term ?? pid) : null)
     sim.setFocus(step.focus ?? null)
     sim.setActiveTerm(step.term ?? termOf(step.focus))
+    sim.setPlaying(step.play ?? true)
     step.onEnter?.()
     if (step.set) {
       setBusy(true)

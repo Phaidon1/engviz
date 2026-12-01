@@ -43,10 +43,18 @@ export function Spectrum({ meta, tabs }: SubSimProps) {
   const drawingAt = useRef<{ n: number; v: number } | null>(null)
   const cv = useCanvas((w) => Math.max(380, Math.min(500, w * 0.6)))
 
+  const userSignal = useRef<Float64Array | null>(null)
   const choose = (p: Exclude<Preset, 'drawn'>) => {
     setPreset(p)
     setSignal(presetSignal(p))
     setMuted(new Set())
+  }
+  /** "Yours": bring back your last drawing, or a blank line to draw on. */
+  const choosePreset = (p: Preset) => {
+    if (p !== 'drawn') return choose(p)
+    setPreset('drawn')
+    setMuted(new Set())
+    setSignal(userSignal.current ? Float64Array.from(userSignal.current) : new Float64Array(N))
   }
 
   const { amp, recon, kept } = useMemo(() => {
@@ -125,6 +133,15 @@ export function Spectrum({ meta, tabs }: SubSimProps) {
     setFont(ctx, 12)
     ctx.fillStyle = col('var(--fg-3)')
     ctx.fillText('One period of x(t): drag here to draw', pad, topH + 8)
+    if (signal.every((v) => v === 0)) {
+      setFont(ctx, 17, 500)
+      ctx.textAlign = 'center'
+      ctx.fillStyle = col('var(--fg-2)')
+      ctx.fillText('Press and drag across here to draw a signal', w / 2, topH / 2 - 14)
+      ctx.textAlign = 'left'
+      setFont(ctx, 12)
+      ctx.fillStyle = col('var(--fg-3)')
+    }
     ctx.fillText('Amplitude of each harmonic: tap a bar to mute it', pad, barTop - 12)
 
     // spectrum bars
@@ -216,7 +233,11 @@ export function Spectrum({ meta, tabs }: SubSimProps) {
           live={String.raw`\term{rec}{\hat{x}_n} = \frac{1}{N}\sum_{|k| \le \term{cutoff}{${cutoff}}} \term{X}{X_k}\, e^{2\pi i k n/N}`}
         />
       }
-      stage={<CanvasBox c={cv} label="Signal and its spectrum" className="draggable-canvas" onPointerDown={onDown} onPointerMove={(e) => drawingAt.current !== null && drawAt(localPoint(e, e.currentTarget))} onPointerUp={() => { drawingAt.current = null; sim.setActiveTerm(null) }} />}
+      stage={<CanvasBox c={cv} label="Signal and its spectrum" className="draggable-canvas" onPointerDown={onDown} onPointerMove={(e) => drawingAt.current !== null && drawAt(localPoint(e, e.currentTarget))} onPointerUp={() => {
+            if (drawingAt.current) userSignal.current = Float64Array.from(signal)
+            drawingAt.current = null
+            sim.setActiveTerm(null)
+          }} />}
       readouts={
         <>
           <Readout label="Harmonics kept" value={String(kept)} color={C.X} />
@@ -229,7 +250,7 @@ export function Spectrum({ meta, tabs }: SubSimProps) {
           <Segmented<Preset>
             label="Signal"
             value={preset}
-            onChange={(v) => v !== 'drawn' && choose(v)}
+            onChange={choosePreset}
             options={[
               { id: 'square', label: 'Square' },
               { id: 'sawtooth', label: 'Saw' },

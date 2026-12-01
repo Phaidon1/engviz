@@ -3,7 +3,7 @@ import { Toggle } from '../../kit/controls'
 import { EquationCard } from '../../kit/EquationCard'
 import { Plot } from '../../kit/Plot'
 import { Readout } from '../../kit/Readout'
-import { useSim } from '../../kit/sim'
+import { useOnRestart, useSim } from '../../kit/sim'
 import { SimLayout } from '../../kit/SimLayout'
 import type { TourStep } from '../../kit/Tour'
 import { useSimLoop } from '../../lib/hooks'
@@ -33,11 +33,11 @@ export function Pid({ meta, tabs }: SubSimProps) {
   const { kp, ki, kd, m } = sim.values
   const [setpoint, setSetpoint] = useState(1)
   const [saturate, setSaturate] = useState(true)
-  const replay = useRef(0)
   const [, setFrame] = useState(0)
   const svgRef = useRef<SVGSVGElement>(null)
   const drag = useRef(false)
 
+  // Predicted step response for the current gains (metrics + dashed comparison curve)
   const params = { m, g: G, c: DRAG, uMax: 2.5 * m * G }
   const run = useMemo(
     () => simulateDroneStep({ kp, ki, kd }, params, setpoint, T_END, 0.005, saturate),
@@ -46,19 +46,57 @@ export function Pid({ meta, tabs }: SubSimProps) {
   )
   const met = useMemo(() => stepMetrics(run.t, run.x, setpoint), [run, setpoint])
 
+  // The live drone: same controller, integrated in real time, so every change acts mid-flight.
+  const S = useRef({ t: 0, x: 0, v: 0, integ: 0, u: 0 })
+  const hist = useRef<{ t: number[]; x: number[] }>({ t: [], x: [] })
+  const live = useRef({ kp, ki, kd, m, setpoint, saturate })
+  live.current = { kp, ki, kd, m, setpoint, saturate }
+  const rewind = () => {
+    S.current = { t: 0, x: 0, v: 0, integ: 0, u: 0 }
+    hist.current = { t: [], x: [] }
+  }
+  useOnRestart(sim, rewind)
+
   useSimLoop(
     (dt) => {
-      replay.current += dt
-      if (replay.current > T_END + 1) replay.current = 0
+      const s = S.current
+      const { kp, ki, kd, m, setpoint, saturate } = live.current
+      const uMax = 2.5 * m * G
+      const e = setpoint - s.x
+      const raw = kp * e + ki * s.integ - kd * s.v
+      const u = saturate ? Math.min(uMax, Math.max(0, raw)) : raw
+      // conditional anti-windup: don't integrate while saturated the wrong way
+      if (!(u !== raw && Math.sign(e) === Math.sign(raw - u))) s.integ += e * dt
+      s.v += ((u - m * G - DRAG * s.v) / m) * dt
+      s.x += s.v * dt
+      if (s.x < 0) {
+        s.x = 0
+        s.v = Math.max(0, s.v)
+      }
+      s.u = u
+      s.t += dt
     },
-    () => setFrame((f) => (f + 1) % 1e6),
+    () => {
+      const s = S.current
+      const H_ = hist.current
+      if (!H_.t.length || H_.t[H_.t.length - 1] !== s.t) {
+        H_.t.push(s.t)
+        H_.x.push(s.x)
+        while (H_.t[0] < s.t - T_END) (H_.t.shift(), H_.x.shift())
+      }
+      setFrame((f) => (f + 1) % 1e6)
+    },
+    { running: sim.playing },
   )
-  const tNow = Math.min(replay.current, T_END)
-  const idx = Math.min(run.t.length - 1, Math.round((tNow / T_END) * (run.t.length - 1)))
-  const xNow = run.x[idx]
-  const uNow = run.u[idx]
+  const tNow = S.current.t
+  const xNow = S.current.x
+  const uNow = S.current.u
+  const gust = () => {
+    S.current.v -= 1.5
+    sim.setPlaying(true)
+  }
 
-  // Downsample for the plot
+  // Downsample the prediction for the plot
   const step = Math.ceil(run.t.length / 600)
   const pt: number[] = []
   const px: number[] = []
@@ -75,7 +113,6 @@ export function Pid({ meta, tabs }: SubSimProps) {
     p0.y = e.clientY
     const p = p0.matrixTransform(svg.getScreenCTM()!.inverse())
     setSetpoint(Math.round(clamp((GROUND - p.y) / PX_PER_M, 0.2, 1.5) * 20) / 20)
-    replay.current = 0
   }
 
   const settle = Number.isFinite(met.settlingTime) ? `${fmt(met.settlingTime, 2)} s` : 'never'
@@ -84,27 +121,27 @@ export function Pid({ meta, tabs }: SubSimProps) {
       text: 'P only: thrust is proportional to the error. It bounces, then hangs below the target: some error must remain to hold the drone up.',
       focus: 'kp',
       set: { kp: 20, ki: 0, kd: 0 },
-      onEnter: () => (replay.current = 0),
+      onEnter: rewind,
     },
     {
       text: 'Add derivative: it opposes vertical speed like a shock absorber, so the bounce dies away.',
       focus: 'kd',
       set: { kd: 6 },
-      onEnter: () => (replay.current = 0),
+      onEnter: rewind,
     },
     {
       text: 'The droop is still there: $e_{ss} = mg/K_p$. Raising $K_p$ shrinks it but never removes it.',
       focus: 'kp',
       set: { kp: 45 },
-      onEnter: () => (replay.current = 0),
+      onEnter: rewind,
     },
     {
       text: 'Integral adds up leftover error until the thrust exactly cancels gravity. Droop gone, at the price of some overshoot.',
       focus: 'ki',
       set: { kp: 20, ki: 15 },
-      onEnter: () => (replay.current = 0),
+      onEnter: rewind,
     },
-    { text: 'Your turn: get under 10% overshoot and settle within 3 s. Drag the pink target to change the step.', term: 'r', onEnter: () => (replay.current = 0) },
+    { text: 'Your turn: get under 10% overshoot and settle within 3 s. Drag the pink target to change the step.', term: 'r', onEnter: rewind },
   ]
 
   return (
@@ -115,8 +152,8 @@ export function Pid({ meta, tabs }: SubSimProps) {
       onReset={() => {
         setSetpoint(1)
         setSaturate(true)
-        replay.current = 0
       }}
+      timed={{ live: 'Live: change gains or drag the target mid-flight. Dashed = predicted step.', setup: 'Set up: choose gains and target, then press Play for a step test.' }}
       equation={
         <EquationCard
           tex={String.raw`\term{u}{u(t)} = \term{kp}{K_p}\,e(t) + \term{ki}{K_i}\!\int_0^t e\,d\tau + \term{kd}{K_d}\,\frac{de}{dt}`}
@@ -145,6 +182,7 @@ export function Pid({ meta, tabs }: SubSimProps) {
               onPointerUp={() => {
                 drag.current = false
                 sim.setActiveTerm(null)
+                sim.userEdited()
               }}
             >
               <rect x={40} y={yOf(setpoint) - 14} width={W - 50} height={28} fill="transparent" />
@@ -163,7 +201,7 @@ export function Pid({ meta, tabs }: SubSimProps) {
               {[-1, 1].map((s) => (
                 <g key={s}>
                   <line x1={s * 30} y1={-8} x2={s * 30} y2={-16} stroke="var(--fg-3)" strokeWidth={2} />
-                  <ellipse cx={s * 30} cy={-17} rx={18 * (0.4 + 0.6 * Math.abs(Math.sin(replay.current * 40 + s)))} ry={2.5} fill="var(--fg-3)" opacity={0.6} />
+                  <ellipse cx={s * 30} cy={-17} rx={18 * (0.4 + 0.6 * Math.abs(Math.sin(tNow * 40 + s)))} ry={2.5} fill="var(--fg-3)" opacity={0.6} />
                 </g>
               ))}
             </g>
@@ -171,19 +209,26 @@ export function Pid({ meta, tabs }: SubSimProps) {
               t = {fmt(tNow, 1)} s
             </text>
           </svg>
+          <div className="stage-actions pid-actions">
+            <button className="btn btn-quiet" onClick={gust}>
+              Gust of wind
+            </button>
+          </div>
           <div className="pid-plot">
             <Plot
               height={300}
-              xDomain={[0, T_END]}
+              xDomain={[Math.max(0, tNow - T_END), Math.max(T_END, tNow)]}
               yDomain={[0, Math.max(1.6, setpoint * 1.7)]}
-              series={[{ x: pt, y: px, color: C.x, width: 2.5 }]}
+              series={[
+                { x: pt, y: px, color: 'var(--fg-3)', width: 1.6, dash: [5, 5], opacity: 0.8 },
+                { x: hist.current.t, y: hist.current.x, color: C.x, width: 2.6 },
+              ]}
               hLines={[
                 { y: setpoint, color: C.r, dash: [6, 5] },
                 { y: setpoint * 1.02, color: 'var(--fill-2)', dash: [2, 3] },
                 { y: setpoint * 0.98, color: 'var(--fill-2)', dash: [2, 3] },
               ]}
               vLines={[
-                { x: tNow, color: 'var(--fg-3)', dash: [1, 0] },
                 ...(Number.isFinite(met.settlingTime) ? [{ x: met.settlingTime, color: C.ki, dash: [4, 4] }] : []),
               ]}
               points={met.overshoot > 0.002 ? [{ x: met.peakTime, y: setpoint * (1 + met.overshoot), color: C.kd, r: 5 }] : []}
@@ -196,7 +241,7 @@ export function Pid({ meta, tabs }: SubSimProps) {
       }
       readouts={
         <>
-          <Readout label="Overshoot" value={`${fmt(100 * met.overshoot, 1)} %`} color={met.overshoot <= 0.1 ? 'var(--good)' : C.kd} />
+          <Readout label="Step test: overshoot" value={`${fmt(100 * met.overshoot, 1)} %`} color={met.overshoot <= 0.1 ? 'var(--good)' : C.kd} />
           <Readout label="Settling (2%)" value={settle} color={Number.isFinite(met.settlingTime) && met.settlingTime <= 3 ? 'var(--good)' : C.ki} />
           <Readout label="Steady-state error" symbol="e_{ss}" value={`${fmt(100 * met.steadyStateError, 1)} cm`} color={C.kp} />
           <Readout label="Rise time" value={Number.isFinite(met.riseTime) ? `${fmt(met.riseTime, 2)} s` : '—'} />
@@ -224,7 +269,9 @@ export function Pid({ meta, tabs }: SubSimProps) {
           sim.set('ki', 0)
           sim.set('kd', 0)
           setSetpoint(1)
-          replay.current = 0
+          sim.restart()
+          await new Promise((r) => setTimeout(r, 100))
+          sim.setPlaying(true)
           await new Promise((r) => setTimeout(r, 4500))
         },
         onReset: () => sim.reset(),
