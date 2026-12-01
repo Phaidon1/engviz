@@ -470,6 +470,10 @@
     z-index: 10;
     box-shadow: 0 8px 24px -12px rgba(0, 0, 0, 0.25);
   }
+  .sim-grid .stage.stage-tall {
+    position: relative;
+    top: auto;
+  }
   .sim-grid .controls {
     order: 3;
   }

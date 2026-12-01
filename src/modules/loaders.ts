@@ -11,4 +11,6 @@ export const MODULE_LOADERS: Record<string, LazyExoticComponent<ComponentType>> 
   'linear-algebra': lazy(() => import('./linear-algebra')),
   'line-surface': lazy(() => import('./line-surface')),
   theorems: lazy(() => import('./theorems')),
+  gyroscope: lazy(() => import('./gyroscope')),
+  'rotating-frames': lazy(() => import('./rotating-frames')),
 }

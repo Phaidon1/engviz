@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'framer-motion'
-import type { ReactNode } from 'react'
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { useCourseTags } from '../app/prefs'
 import type { ModuleMeta } from '../modules/registry'
@@ -57,6 +57,21 @@ export function SimLayout({
   timed = false,
 }: Props) {
   const [showCourses] = useCourseTags()
+  // On phones the stage pins under the nav, unless it is too tall to leave room for the controls.
+  const stageRef = useRef<HTMLDivElement>(null)
+  const [tall, setTall] = useState(false)
+  useLayoutEffect(() => {
+    const el = stageRef.current
+    if (!el) return
+    const check = () => setTall(el.offsetHeight > window.innerHeight * 0.6)
+    const ro = new ResizeObserver(check)
+    ro.observe(el)
+    window.addEventListener('resize', check)
+    return () => {
+      ro.disconnect()
+      window.removeEventListener('resize', check)
+    }
+  }, [])
   const shown = sim.specs.filter((s) => !hide.includes(s.id))
   const basic = shown.filter((s) => !s.advanced)
   const advanced = shown.filter((s) => s.advanced)
@@ -100,7 +115,7 @@ export function SimLayout({
         <div className="sim-grid">
           <div className="sim-main">
             {equation}
-            <div className="stage">
+            <div ref={stageRef} className={`stage ${tall ? 'stage-tall' : ''}`}>
               {stage}
               {timed && <Transport hint={typeof timed === 'object' ? timed : undefined} />}
             </div>

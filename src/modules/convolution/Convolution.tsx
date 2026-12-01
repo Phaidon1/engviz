@@ -60,12 +60,20 @@ export function Convolution({ meta, tabs }: SubSimProps) {
   const yNow = convolveAt(f, g, t, -1, 6, 1400)
 
   // Play = auto-slide g across f. Restart = back to the start, paused.
+  const tRef = useRef(t)
+  tRef.current = t
+  const pending = useRef<number | null>(null)
   useSimLoop(
     (dt) => {
-      const next = sim.values.t + dt * 0.8
-      sim.set('t', next > 4.5 ? -1.5 : next)
+      const next = (pending.current ?? tRef.current) + dt * 0.8
+      pending.current = next > 4.5 ? -1.5 : next
     },
-    () => {},
+    () => {
+      if (pending.current !== null) {
+        sim.set('t', pending.current)
+        pending.current = null
+      }
+    },
     { dt: 1 / 60, running: sim.playing },
   )
   useOnRestart(sim, () => sim.set('t', -1.5))

@@ -118,7 +118,7 @@ export const MODULES: ModuleMeta[] = [
     subjects: ['Mechanics'],
     courses: ['MAE 2030'],
     phase: 5,
-    live: false,
+    live: true,
   },
   {
     id: 'rotating-frames',
@@ -127,7 +127,7 @@ export const MODULES: ModuleMeta[] = [
     subjects: ['Mechanics'],
     courses: ['MAE 2030'],
     phase: 5,
-    live: false,
+    live: true,
   },
 ]
 

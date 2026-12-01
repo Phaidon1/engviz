@@ -22,15 +22,24 @@ export function Stokes({ meta, tabs }: SubSimProps) {
   }, { playing: false })
   const h = sim.values.h
   const dir = useRef(1)
+  const hRef = useRef(h)
+  hRef.current = h
+  const pending = useRef<number | null>(null)
   // Play inflates and deflates the dome; the boundary never moves.
+  // Advance in the step, but push the new height to React once per frame.
   useSimLoop(
     (dt) => {
-      let next = sim.values.h + dir.current * dt * 0.7
+      let next = (pending.current ?? hRef.current) + dir.current * dt * 0.7
       if (next > 2) ((next = 2), (dir.current = -1))
       if (next < 0) ((next = 0), (dir.current = 1))
-      sim.set('h', next)
+      pending.current = next
     },
-    () => {},
+    () => {
+      if (pending.current !== null) {
+        sim.set('h', pending.current)
+        pending.current = null
+      }
+    },
     { running: sim.playing, dt: 1 / 60 },
   )
 

@@ -183,7 +183,7 @@ export function domeNormal(r: number, th: number, h: number): P3 {
 }
 
 /** ∬ (∇×F)·n dS over the dome, Gauss–Legendre in r and θ. */
-export function stokesFlux(h: number, nr = 24, nth = 48): number {
+export function stokesFlux(h: number, nr = 6, nth = 16): number {
   let s = 0
   for (let i = 0; i < nr; i++) {
     for (let a = 0; a < 5; a++) {

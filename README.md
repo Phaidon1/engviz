@@ -6,16 +6,22 @@ Interactive visualisations of the ideas engineering students find hardest. Drag 
 
 ## Modules
 
-| Module | Sims | Status |
-| --- | --- | --- |
-| Fourier | Build a wave (Gibbs), Epicycles, Spectrum (FFT + audio), Series → transform | live |
-| Inertia | Push (F = ma), Rod (I = Σmr²), Ramp race, Skater (L = Iω) | live |
-| Phasors & AC | R / L / C / RLC phasors, impedance triangle | live |
-| Convolution | Flip-and-slide with overlap area | live |
-| PID tuning | Hovering drone, step response metrics | live |
-| Heat equation, Linear maps | | Phase 3 |
-| Line & surface integrals, Green / Stokes / Divergence | | Phase 4 |
-| Gyroscope, Rotating frames | | Phase 5 |
+| Module | Sims |
+| --- | --- |
+| Fourier | Build a wave (Gibbs), Epicycles, Spectrum (FFT + audio), Series → transform |
+| Inertia | Push (F = ma), Rod (I = Σmr², L = Iω), Ramp race, Skater |
+| Phasors & AC | R / L / C / RLC phasors, impedance triangle |
+| Convolution | Flip-and-slide with overlap area |
+| PID tuning | Live hovering drone, predicted step response metrics |
+| Heat equation | Draw a temperature, decaying Fourier modes |
+| Linear maps | Draggable basis, det, eigenvectors, rows vs columns |
+| Line & surface integrals | Work along a path (conservative toggle), Flux through a surface (3D) |
+| Green, Stokes, Divergence | 2D Green with paddle wheels; 3D Stokes and Divergence with LHS = RHS |
+| Gyroscope | Full heavy-top equations: precession, nutation, falling |
+| Rotating frames | Carousel throw, inertial vs rotating view, Coriolis and centrifugal |
+
+Every moving sim has Play / Restart and a **Live / Set up** switch: Live applies changes to the running
+sim; Set up rewinds to t = 0 on every edit so you can set initial conditions, then press Play.
 
 ## Develop
 

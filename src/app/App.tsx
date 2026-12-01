@@ -45,7 +45,9 @@ export function App() {
   return (
     <MotionConfig reducedMotion="user">
       <CourseTagsCtx.Provider value={courseTags}>
-        <BrowserRouter basename={basename}>
+        {/* Navigations must be urgent updates: a sim that re-renders every frame would
+            otherwise keep interrupting a transition and taps on tabs/links would never commit. */}
+        <BrowserRouter basename={basename} useTransitions={false}>
           <ScrollToTop />
           <Nav />
           <main>
