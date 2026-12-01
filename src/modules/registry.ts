@@ -100,7 +100,7 @@ export const MODULES: ModuleMeta[] = [
     subjects: ['Vector calculus'],
     courses: ['MATH 1920'],
     phase: 4,
-    live: false,
+    live: true,
   },
   {
     id: 'theorems',
@@ -109,7 +109,7 @@ export const MODULES: ModuleMeta[] = [
     subjects: ['Vector calculus'],
     courses: ['MATH 1920'],
     phase: 4,
-    live: false,
+    live: true,
   },
   {
     id: 'gyroscope',
