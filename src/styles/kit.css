@@ -902,3 +902,50 @@
   font-family: var(--font-mono);
   font-size: 12px;
 }
+
+/* ───────────────────────── Shared stage bits ───────────────────────── */
+.stage-tick {
+  font-size: 11px;
+  fill: var(--fg-3);
+}
+.canvas-box {
+  position: relative;
+  width: 100%;
+}
+.canvas-box canvas {
+  display: block;
+  touch-action: none;
+}
+.draggable-canvas canvas {
+  cursor: crosshair;
+}
+.sim-tabs .segmented {
+  max-width: 520px;
+}
+@media (max-width: 600px) {
+  .stage-tick {
+    font-size: 20px;
+  }
+}
+
+.stage-actions {
+  display: flex;
+  gap: var(--s-2);
+  padding: 0 var(--s-4) var(--s-4);
+}
+.skater-stage {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr;
+  align-items: center;
+}
+.skater-plot {
+  padding: var(--s-4) var(--s-4) var(--s-4) 0;
+}
+@media (max-width: 700px) {
+  .skater-stage {
+    grid-template-columns: 1fr;
+  }
+  .skater-plot {
+    padding: 0 var(--s-3) var(--s-3);
+  }
+}

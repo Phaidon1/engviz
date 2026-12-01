@@ -37,7 +37,7 @@ export const MODULES: ModuleMeta[] = [
     subjects: ['Signals', 'PDEs'],
     courses: ['MATH 2930', 'ECE 2200'],
     phase: 1,
-    live: false,
+    live: true,
   },
   {
     id: 'inertia',
@@ -46,7 +46,7 @@ export const MODULES: ModuleMeta[] = [
     subjects: ['Mechanics'],
     courses: ['PHYS 1112', 'MAE 2030'],
     phase: 1,
-    live: false,
+    live: true,
   },
   {
     id: 'phasors',

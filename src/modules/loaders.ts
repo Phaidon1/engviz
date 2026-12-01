@@ -1,0 +1,7 @@
+import { lazy, type ComponentType, type LazyExoticComponent } from 'react'
+
+/** Code-split entry point per module. Add a line here when a module ships. */
+export const MODULE_LOADERS: Record<string, LazyExoticComponent<ComponentType>> = {
+  fourier: lazy(() => import('./fourier')),
+  inertia: lazy(() => import('./inertia')),
+}

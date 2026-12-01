@@ -109,12 +109,16 @@ export function useSim<K extends string>(
         setValues((prev) => ({ ...prev, [id]: v }))
         return Promise.resolve()
       }
+      // Springs overshoot; never let a parameter leave its slider range.
+      const spec = specs.find((s) => s.id === id)
+      const lo = spec?.min ?? -Infinity
+      const hi = spec?.max ?? Infinity
       return new Promise<void>((resolve) => {
         const controls = animate(valuesRef.current[id], v, {
           type: 'spring',
           duration: opts?.duration ?? 1.1,
           bounce: 0.15,
-          onUpdate: (x) => setValues((prev) => ({ ...prev, [id]: x })),
+          onUpdate: (x) => setValues((prev) => ({ ...prev, [id]: Math.min(hi, Math.max(lo, x)) })),
           onComplete: () => {
             running.current.delete(id)
             resolve()
@@ -128,6 +132,8 @@ export function useSim<K extends string>(
         })
       })
     },
+    // specs are static per sim
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     [reducedMotion],
   )
 

@@ -1,4 +1,5 @@
 import { Link, useParams } from 'react-router-dom'
+import { MODULE_LOADERS } from '../modules/loaders'
 import { Glyph } from '../modules/Glyph'
 import { moduleById } from '../modules/registry'
 
@@ -18,6 +19,9 @@ export function ModulePage() {
       </div>
     )
   }
+
+  const Live = MODULE_LOADERS[meta.id]
+  if (Live) return <Live />
 
   return (
     <div className="container holding">
