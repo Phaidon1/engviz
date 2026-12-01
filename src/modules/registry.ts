@@ -55,7 +55,7 @@ export const MODULES: ModuleMeta[] = [
     subjects: ['Circuits', 'Signals'],
     courses: ['ECE 2100'],
     phase: 2,
-    live: false,
+    live: true,
   },
   {
     id: 'convolution',
@@ -64,7 +64,7 @@ export const MODULES: ModuleMeta[] = [
     subjects: ['Signals'],
     courses: ['ECE 2200'],
     phase: 2,
-    live: false,
+    live: true,
   },
   {
     id: 'pid',
@@ -73,7 +73,7 @@ export const MODULES: ModuleMeta[] = [
     subjects: ['Controls'],
     courses: ['MAE 3260'],
     phase: 2,
-    live: false,
+    live: true,
   },
   {
     id: 'heat',

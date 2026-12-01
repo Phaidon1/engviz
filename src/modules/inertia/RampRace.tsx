@@ -4,7 +4,7 @@ import { Readout } from '../../kit/Readout'
 import { useSim } from '../../kit/sim'
 import { SimLayout } from '../../kit/SimLayout'
 import type { TourStep } from '../../kit/Tour'
-import { useSimLoop } from '../../lib/hooks'
+import { useMediaQuery, useSimLoop } from '../../lib/hooks'
 import { keSplit, rollingAccel, SHAPE_K, type Shape } from '../../lib/math/systems'
 import { fmt } from '../../lib/math/util'
 import type { SubSimProps } from '../ModuleShell'
@@ -17,13 +17,12 @@ const SHAPES: { id: Shape; label: string }[] = [
 ]
 const KFRAC: Record<Shape, string> = { hoop: '1', disk: '\\tfrac12', sphere: '\\tfrac25' }
 const RAMP_LEN = 3 // m
-const W = 800
 const LANE_H = 128
 const H = LANE_H * 3 + 16
 const RAMP_X0 = 40
-const RAMP_PX = 430 // horizontal px of ramp length budget
-const BAR_X = 560
-const BAR_W = 210
+// Wide screens put the energy bars beside the ramps; phones use a narrower canvas
+const WIDE = { W: 800, RAMP_PX: 430, BAR_X: 560, BAR_W: 210 }
+const NARROW = { W: 480, RAMP_PX: 230, BAR_X: 300, BAR_W: 160 }
 
 export function RampRace({ meta, tabs }: SubSimProps) {
   const sim = useSim<'theta' | 'm'>(
@@ -34,6 +33,8 @@ export function RampRace({ meta, tabs }: SubSimProps) {
     { k: { color: C.k }, trans: { color: C.trans }, rot: { color: C.rot } },
   )
   const { theta, m } = sim.values
+  const narrow = useMediaQuery('(max-width: 600px)')
+  const { W, RAMP_PX, BAR_X, BAR_W } = narrow ? NARROW : WIDE
   const th = (theta * Math.PI) / 180
   const t = useRef(0)
   const [running, setRunning] = useState(false)
@@ -129,12 +130,12 @@ export function RampRace({ meta, tabs }: SubSimProps) {
                     )}
                     <line x1={0} y1={0} x2={0} y2={-rad} stroke="var(--bg-elev)" strokeWidth={2.5} />
                   </g>
-                  <text x={top.x} y={top.y - 8} className="stage-label">
-                    {s.label}  k = {k}
+                  <text x={top.x + 26} y={top.y - 6} className="stage-label">
+                    {s.label}, k = {k}
                   </text>
                   {/* KE bar */}
                   <text x={BAR_X} y={i * LANE_H + 40} className="stage-label">
-                    Kinetic energy {finished ? `· ${fmt(T, 2)} s` : ''}
+                    {narrow ? 'KE' : 'Kinetic energy'} {finished ? `· ${fmt(T, 2)} s` : ''}
                   </text>
                   <rect x={BAR_X} y={i * LANE_H + 50} width={BAR_W} height={18} rx={9} fill="var(--fill)" />
                   {(() => {
@@ -146,7 +147,9 @@ export function RampRace({ meta, tabs }: SubSimProps) {
                         <rect x={BAR_X} y={i * LANE_H + 50} width={wTot * split.trans} height={18} rx={4} fill={C.trans} />
                         <rect x={BAR_X + wTot * split.trans} y={i * LANE_H + 50} width={wTot * split.rot} height={18} rx={4} fill={C.rot} />
                         <text x={BAR_X} y={i * LANE_H + 88} className="stage-tick">
-                          {Math.round(100 * split.trans)}% moving · {Math.round(100 * split.rot)}% spinning
+                          {narrow
+                            ? `${Math.round(100 * split.trans)} / ${Math.round(100 * split.rot)} %`
+                            : `${Math.round(100 * split.trans)}% moving · ${Math.round(100 * split.rot)}% spinning`}
                         </text>
                       </>
                     )

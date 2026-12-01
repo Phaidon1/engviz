@@ -31,6 +31,26 @@ export function EquationCard({ tex, live, caption, terms, activeTerm, values, ti
   const ref = useRef<HTMLDivElement>(null)
   const prev = useRef<Record<string, number>>({})
 
+  // Shrink any line that is wider than the card (phones) instead of clipping it.
+  useLayoutEffect(() => {
+    const root = ref.current
+    if (!root) return
+    const fit = () => {
+      root.querySelectorAll<HTMLElement>('.katex-display').forEach((el) => {
+        el.style.fontSize = ''
+        const over = el.scrollWidth / Math.max(1, el.clientWidth)
+        if (over > 1.01) {
+          const base = parseFloat(getComputedStyle(el).fontSize)
+          el.style.fontSize = `${Math.max(base * 0.55, (base / over) * 0.98)}px`
+        }
+      })
+    }
+    fit()
+    const ro = new ResizeObserver(fit)
+    ro.observe(root)
+    return () => ro.disconnect()
+  }, [tex, live])
+
   // Colour + active/dim state after every KaTeX render.
   useLayoutEffect(() => {
     const root = ref.current

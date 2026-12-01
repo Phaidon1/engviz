@@ -9,14 +9,17 @@ export function Segmented<T extends string>({
   value,
   onChange,
   label,
+  showLabel = false,
 }: {
   options: { id: T; label: ReactNode }[]
   value: T
   onChange: (v: T) => void
   label: string
+  /** Print the label above the control (for when two segmented controls sit together). */
+  showLabel?: boolean
 }) {
   const layoutId = useId()
-  return (
+  const control = (
     <div className="segmented" role="tablist" aria-label={label}>
       {options.map((o) => (
         <button
@@ -36,6 +39,13 @@ export function Segmented<T extends string>({
           <span className="segmented-text">{o.label}</span>
         </button>
       ))}
+    </div>
+  )
+  if (!showLabel) return control
+  return (
+    <div className="seg-wrap">
+      <span className="seg-label">{label}</span>
+      {control}
     </div>
   )
 }

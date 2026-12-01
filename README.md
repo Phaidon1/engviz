@@ -4,6 +4,19 @@ Interactive visualisations of the ideas engineering students find hardest. Drag 
 
 **Stack:** Vite · React 19 · TypeScript · KaTeX · Framer Motion · Three.js via @react-three/fiber (3D modules) · Canvas/SVG (2D) · Web Audio. All physics is hand-written (RK4 and symplectic integrators), with no physics engine. Maths is unit-tested with Vitest.
 
+## Modules
+
+| Module | Sims | Status |
+| --- | --- | --- |
+| Fourier | Build a wave (Gibbs), Epicycles, Spectrum (FFT + audio), Series → transform | live |
+| Inertia | Push (F = ma), Rod (I = Σmr²), Ramp race, Skater (L = Iω) | live |
+| Phasors & AC | R / L / C / RLC phasors, impedance triangle | live |
+| Convolution | Flip-and-slide with overlap area | live |
+| PID tuning | Hovering drone, step response metrics | live |
+| Heat equation, Linear maps | | Phase 3 |
+| Line & surface integrals, Green / Stokes / Divergence | | Phase 4 |
+| Gyroscope, Rotating frames | | Phase 5 |
+
 ## Develop
 
 ```bash

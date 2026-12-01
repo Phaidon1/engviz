@@ -28,6 +28,8 @@ interface Props {
   /** Optional sub-sim switcher (e.g. "Linear · Rod · Ramp · Skater"). One sim on screen at a time. */
   tabs?: ReactNode
   onReset?: () => void
+  /** Param ids to hide right now (e.g. no C slider for a pure inductor). */
+  hide?: string[]
 }
 
 /**
@@ -48,10 +50,12 @@ export function SimLayout({
   extraAdvanced,
   tabs,
   onReset,
+  hide = [],
 }: Props) {
   const [showCourses] = useCourseTags()
-  const basic = sim.specs.filter((s) => !s.advanced)
-  const advanced = sim.specs.filter((s) => s.advanced)
+  const shown = sim.specs.filter((s) => !hide.includes(s.id))
+  const basic = shown.filter((s) => !s.advanced)
+  const advanced = shown.filter((s) => s.advanced)
   if (import.meta.env.DEV && basic.length > MAX_VISIBLE_CONTROLS) {
     console.warn(`[${meta.title}] ${basic.length} visible controls; design budget is ${MAX_VISIBLE_CONTROLS}. Mark some advanced.`)
   }

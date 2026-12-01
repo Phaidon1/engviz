@@ -4,4 +4,7 @@ import { lazy, type ComponentType, type LazyExoticComponent } from 'react'
 export const MODULE_LOADERS: Record<string, LazyExoticComponent<ComponentType>> = {
   fourier: lazy(() => import('./fourier')),
   inertia: lazy(() => import('./inertia')),
+  phasors: lazy(() => import('./phasors')),
+  convolution: lazy(() => import('./convolution')),
+  pid: lazy(() => import('./pid')),
 }
