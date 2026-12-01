@@ -1043,3 +1043,52 @@
 .pid-actions {
   grid-column: 1 / -1;
 }
+
+/* ───────────────────────── Linear maps ───────────────────────── */
+.la-stage {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(220px, 1fr);
+  align-items: start;
+}
+.la-label {
+  font-size: 16px;
+  font-weight: 600;
+}
+.la-notes {
+  padding: var(--s-5) var(--s-5) var(--s-4) var(--s-3);
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--fg-2);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+}
+.la-notes h3 {
+  font-size: 15px;
+  color: var(--fg);
+}
+.la-notes strong {
+  color: var(--fg);
+  font-weight: 600;
+}
+.la-notes-narrow {
+  display: none;
+}
+@media (max-width: 760px) {
+  .la-stage {
+    grid-template-columns: 1fr;
+  }
+  .la-notes-wide {
+    display: none;
+  }
+  .la-notes-narrow {
+    display: flex;
+    grid-column: 1 / -1;
+  }
+  .la-notes {
+    padding: var(--s-3) var(--s-4) var(--s-4);
+  }
+  .la-label {
+    font-size: 22px;
+  }
+}

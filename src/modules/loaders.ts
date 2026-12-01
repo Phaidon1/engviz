@@ -7,4 +7,6 @@ export const MODULE_LOADERS: Record<string, LazyExoticComponent<ComponentType>> 
   phasors: lazy(() => import('./phasors')),
   convolution: lazy(() => import('./convolution')),
   pid: lazy(() => import('./pid')),
+  heat: lazy(() => import('./heat')),
+  'linear-algebra': lazy(() => import('./linear-algebra')),
 }

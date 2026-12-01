@@ -82,7 +82,7 @@ export const MODULES: ModuleMeta[] = [
     subjects: ['PDEs', 'Signals'],
     courses: ['MATH 2930'],
     phase: 3,
-    live: false,
+    live: true,
   },
   {
     id: 'linear-algebra',
@@ -91,7 +91,7 @@ export const MODULES: ModuleMeta[] = [
     subjects: ['Linear algebra'],
     courses: ['MATH 2940'],
     phase: 3,
-    live: false,
+    live: true,
   },
   {
     id: 'line-surface',
